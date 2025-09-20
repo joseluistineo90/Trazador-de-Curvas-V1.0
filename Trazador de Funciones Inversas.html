@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dibujador de Función Inversa</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        #canvas {
+            border: 3px solid #4a90e2;
+            border-radius: 8px;
+            cursor: crosshair;
+            display: block;
+            margin: 20px auto;
+            background: white;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .clear-btn {
+            background-color: #e74c3c;
+            color: white;
+        }
+        .toggle-btn {
+            background-color: #3498db;
+            color: white;
+        }
+        .info {
+            background-color: #e8f4fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            border-left: 4px solid #3498db;
+        }
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .legend-color {
+            width: 20px;
+            height: 3px;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Dibujador de Función Inversa</h2>
+        
+        <div class="info">
+            <strong>Instrucciones:</strong>
+            <ol>
+                <li>Usa el mouse para dibujar la función original (curva azul)</li>
+                <li>La función inversa (curva roja) se dibujará automáticamente</li>
+                <li>La línea y = x (verde) es el eje de reflexión para obtener la inversa</li>
+                <li>Dibuja una curva que pase por los cuadrantes 1 y 2 como en tu imagen</li>
+            </ol>
+        </div>
+
+        <canvas id="canvas" width="600" height="600"></canvas>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #3498db;"></div>
+                <span>Función Original</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #e74c3c;"></div>
+                <span>Función Inversa</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #27ae60;"></div>
+                <span>Línea y = x</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #95a5a6;"></div>
+                <span>Ejes y Cuadrícula</span>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="clear-btn" onclick="clearCanvas()">Limpiar Canvas</button>
+            <button class="toggle-btn" onclick="toggleGrid()">Mostrar/Ocultar Cuadrícula</button>
+            <button class="toggle-btn" onclick="drawOriginalImageCurve()">Trazar Curva del Ejercicio</button>
+        </div>
+
+        <div class="info">
+            <strong>Concepto:</strong> La función inversa se obtiene reflejando cada punto (x, y) de la función original 
+            para obtener (y, x). Visualmente, es como reflejar la curva original respecto a la línea y = x.
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let isDrawing = false;
+        let originalPoints = [];
+        let showGrid = true;
+        
+        // Configuración de la cuadrícula
+        const gridSize = 30;
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        
+        function drawGrid() {
+            if (!showGrid) return;
+            
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            
+            // Líneas verticales
+            for (let x = 0; x <= canvas.width; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            
+            // Líneas horizontales
+            for (let y = 0; y <= canvas.height; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+        }
+        
+        function drawAxes() {
+            ctx.strokeStyle = '#95a5a6';
+            ctx.lineWidth = 2;
+            
+            // Eje X
+            ctx.beginPath();
+            ctx.moveTo(0, centerY);
+            ctx.lineTo(canvas.width, centerY);
+            ctx.stroke();
+            
+            // Eje Y
+            ctx.beginPath();
+            ctx.moveTo(centerX, 0);
+            ctx.lineTo(centerX, canvas.height);
+            ctx.stroke();
+            
+            // Línea y = x (diagonal)
+            ctx.strokeStyle = '#27ae60';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height);
+            ctx.lineTo(canvas.width, 0);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        
+        function drawLabels() {
+            ctx.fillStyle = '#666';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'center';
+            
+            // Etiquetas en los ejes
+            for (let i = -9; i <= 9; i++) {
+                if (i !== 0) {
+                    const x = centerX + i * gridSize;
+                    const y = centerY + i * gridSize;
+                    
+                    // Números en eje X
+                    if (x > 0 && x < canvas.width) {
+                        ctx.fillText(i.toString(), x, centerY + 15);
+                    }
+                    
+                    // Números en eje Y
+                    if (y > 0 && y < canvas.height) {
+                        ctx.fillText((-i).toString(), centerX + 15, y + 4);
+                    }
+                }
+            }
+            
+            // Origen
+            ctx.fillText('0', centerX - 10, centerY + 15);
+        }
+        
+        function drawOriginalCurve() {
+            if (originalPoints.length < 2) return;
+            
+            ctx.strokeStyle = '#3498db';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(originalPoints[0].x, originalPoints[0].y);
+            
+            for (let i = 1; i < originalPoints.length; i++) {
+                ctx.lineTo(originalPoints[i].x, originalPoints[i].y);
+            }
+            ctx.stroke();
+        }
+        
+        function drawInverseCurve() {
+            if (originalPoints.length < 2) return;
+            
+            ctx.strokeStyle = '#e74c3c';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            
+            // Para la inversa, intercambiamos x e y con respecto al centro
+            const firstInverse = getInversePoint(originalPoints[0]);
+            ctx.moveTo(firstInverse.x, firstInverse.y);
+            
+            for (let i = 1; i < originalPoints.length; i++) {
+                const inversePoint = getInversePoint(originalPoints[i]);
+                ctx.lineTo(inversePoint.x, inversePoint.y);
+            }
+            ctx.stroke();
+        }
+        
+        function getInversePoint(point) {
+            // Convertir a coordenadas del plano cartesiano
+            const cartX = (point.x - centerX) / gridSize;
+            const cartY = -(point.y - centerY) / gridSize;
+            
+            // Intercambiar coordenadas para la inversa
+            const invCartX = cartY;
+            const invCartY = cartX;
+            
+            // Convertir de vuelta a coordenadas del canvas
+            return {
+                x: centerX + invCartX * gridSize,
+                y: centerY - invCartY * gridSize
+            };
+        }
+        
+        function redraw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawGrid();
+            drawAxes();
+            drawLabels();
+            drawOriginalCurve();
+            drawInverseCurve();
+        }
+        
+        function getMousePos(e) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top
+            };
+        }
+        
+        canvas.addEventListener('mousedown', (e) => {
+            isDrawing = true;
+            const pos = getMousePos(e);
+            originalPoints = [pos];
+            redraw();
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isDrawing) return;
+            
+            const pos = getMousePos(e);
+            originalPoints.push(pos);
+            redraw();
+        });
+        
+        canvas.addEventListener('mouseup', () => {
+            isDrawing = false;
+        });
+        
+        canvas.addEventListener('mouseout', () => {
+            isDrawing = false;
+        });
+        
+        function clearCanvas() {
+            originalPoints = [];
+            redraw();
+        }
+        
+        function toggleGrid() {
+            showGrid = !showGrid;
+            redraw();
+        }
+        
+        // Función para trazar la curva de la imagen original
+        function drawOriginalImageCurve() {
+            originalPoints = [];
+            
+            // Curva que pasa por cuadrantes 1 y 2, similar a y = e^x o función exponencial
+            // Empezamos desde el cuadrante 2 y vamos al cuadrante 1
+            for (let cartX = -4; cartX <= 4; cartX += 0.1) {
+                // Función tipo exponencial: y = e^(x/2) - 1
+                const cartY = Math.exp(cartX * 0.4) - 1;
+                
+                // Convertir a coordenadas del canvas
+                const canvasX = centerX + cartX * gridSize;
+                const canvasY = centerY - cartY * gridSize;
+                
+                // Solo agregar puntos que estén dentro del canvas
+                if (canvasX >= 0 && canvasX <= canvas.width && 
+                    canvasY >= 0 && canvasY <= canvas.height) {
+                    originalPoints.push({x: canvasX, y: canvasY});
+                }
+            }
+            
+            redraw();
+        }
+        
+        // Dibujo inicial
+        redraw();
+        
+        // Trazar automáticamente la curva de la imagen
+        drawOriginalImageCurve();
+    </script>
+</body>
+</html>
